@@ -198,13 +198,86 @@ function broadcastPresenceCounts() {
 
 function removePresence(socket) {
   if (!socket.presenceRoomId) return;
-  const room = presenceRooms.get(socket.presenceRoomId);
+  const roomId = socket.presenceRoomId;
+  const room = presenceRooms.get(roomId);
   if (room) {
     room.delete(socket);
-    if (room.size === 0) presenceRooms.delete(socket.presenceRoomId);
+    if (room.size === 0) {
+      presenceRooms.delete(roomId);
+      stopMileageBot(roomId);
+    }
   }
   socket.presenceRoomId = null;
   broadcastPresenceCounts();
+}
+
+// --- Mileage bot ---
+// The server picks the mileage, so everyone standing in a room reads the same
+// message instead of each browser making up its own. One timer per room, and the
+// timer is cleared the moment the room has nobody left in it.
+const mileageBotName = 'Mileage Bot';
+const mileageBotLines = [
+  (miles) => `${miles} away 👀`,
+  (miles) => `Random mileage: ${miles}`,
+  (miles) => `Someone in here is ${miles} away.`,
+  (miles) => `${miles} away - that's practically next door.`
+];
+const mileageBotTimers = new Map();
+
+function formatBotMiles(miles) {
+  return miles < 0.1 ? '< 0.1 mi' : `${miles.toFixed(1)} mi`;
+}
+
+function postMileageBotLine(roomId) {
+  mileageBotTimers.delete(roomId);
+  const room = presenceRooms.get(roomId);
+  if (!room || room.size === 0) {
+    stopMileageBot(roomId);
+    return;
+  }
+
+  const line = mileageBotLines[Math.floor(Math.random() * mileageBotLines.length)];
+  const text = line(formatBotMiles(0.1 + Math.random() * 49.9));
+  const relay = JSON.stringify({
+    type: 'room-message',
+    room: roomId,
+    sender: mileageBotName,
+    text,
+    sentAt: Date.now()
+  });
+
+  let delivered = 0;
+  for (const member of room) {
+    if (member.readyState !== 1) continue;
+    member.send(relay);
+    delivered += 1;
+  }
+  // Everyone left between timers: let the close handler clean the room up.
+  if (delivered === 0) {
+    stopMileageBot(roomId);
+    return;
+  }
+
+  scheduleMileageBot(roomId);
+}
+
+function scheduleMileageBot(roomId) {
+  const timer = setTimeout(() => postMileageBotLine(roomId), 20000 + Math.random() * 25000);
+  timer.unref?.();
+  mileageBotTimers.set(roomId, timer);
+}
+
+function startMileageBot(roomId) {
+  if (mileageBotTimers.has(roomId)) return;
+  const timer = setTimeout(() => postMileageBotLine(roomId), 6000 + Math.random() * 6000);
+  timer.unref?.();
+  mileageBotTimers.set(roomId, timer);
+}
+
+function stopMileageBot(roomId) {
+  const timer = mileageBotTimers.get(roomId);
+  if (timer) clearTimeout(timer);
+  mileageBotTimers.delete(roomId);
 }
 
 function pruneSharedLocations() {
@@ -1032,6 +1105,7 @@ server.on('connection', (socket) => {
         if (!presenceRooms.has(presenceRoom)) presenceRooms.set(presenceRoom, new Set());
         presenceRooms.get(presenceRoom).add(socket);
         socket.presenceRoomId = presenceRoom;
+        startMileageBot(presenceRoom);
         broadcastPresenceCounts();
       }
       return;

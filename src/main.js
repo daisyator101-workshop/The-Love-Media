@@ -247,46 +247,6 @@ function appendRoomMessage(senderName, text) {
   messages.scrollTop = messages.scrollHeight;
 }
 
-// A mileage bot keeps a quiet room from feeling dead: every so often it posts a
-// random distance into the room chat. It runs on this device only, so it never
-// writes anything into anyone else's room or inbox.
-const mileageBotName = 'Mileage Bot';
-const mileageBotLines = [
-  (miles) => `${miles} away 👀`,
-  (miles) => `Random mileage: ${miles}`,
-  (miles) => `Someone in here is ${miles} away.`,
-  (miles) => `${miles} away - that's practically next door.`
-];
-let mileageBotTimer = null;
-
-function postMileageBotLine() {
-  // The room chat only exists on the room screen, so this is also how the bot
-  // notices it has been left behind.
-  if (!document.querySelector('.room-chat-messages')) {
-    stopMileageBot();
-    return;
-  }
-  const line = mileageBotLines[Math.floor(Math.random() * mileageBotLines.length)];
-  const miles = formatMiles(0.1 + Math.random() * 49.9);
-  appendRoomMessage(mileageBotName, line(miles));
-}
-
-function startMileageBot() {
-  stopMileageBot();
-  const schedule = (delayMs) => {
-    mileageBotTimer = window.setTimeout(() => {
-      postMileageBotLine();
-      schedule(20000 + Math.random() * 25000);
-    }, delayMs);
-  };
-  schedule(6000 + Math.random() * 6000);
-}
-
-function stopMileageBot() {
-  if (mileageBotTimer) window.clearTimeout(mileageBotTimer);
-  mileageBotTimer = null;
-}
-
 function getPrivateThreadKey(friend) {
   return `the-love-media-private-thread-${friend}`;
 }
@@ -3572,7 +3532,6 @@ function renderAllAroundMayhemRoom(roomName = 'ALL AROUND MAYHEM') {
   updateVideoHighlight('blog');
   refreshVideoHighlight('blog');
   startLocationRefresh();
-  startMileageBot();
   refreshMemberDistances().then(requestLocationOnRoomEntry);
 
   document.addEventListener('click', (e) => {
@@ -3591,7 +3550,11 @@ function renderAllAroundMayhemRoom(roomName = 'ALL AROUND MAYHEM') {
   document.getElementById('exit-room-btn').addEventListener('click', () => {
     groupChatActive = false;
     roomMatesRenderer = null;
-    stopMileageBot();
+    // Say goodbye before the screen changes: otherwise a socket that is not
+    // replaced on the next screen keeps the room (and its mileage bot) alive.
+    if (roomPresenceSocket?.readyState === WebSocket.OPEN) {
+      roomPresenceSocket.send(JSON.stringify({ type: 'presence-leave' }));
+    }
     stopLocationRefresh();
     window.history.back();
   });
