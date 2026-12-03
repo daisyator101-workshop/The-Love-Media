@@ -237,12 +237,16 @@ function postMileageBotLine(roomId) {
   }
 
   const line = mileageBotLines[Math.floor(Math.random() * mileageBotLines.length)];
-  const text = line(formatBotMiles(0.1 + Math.random() * 49.9));
+  const miles = 0.1 + Math.random() * 49.9;
+  const text = line(formatBotMiles(miles));
   const relay = JSON.stringify({
     type: 'room-message',
     room: roomId,
     sender: mileageBotName,
     text,
+    // The browser lists the bot under Room Mates and shows this same mileage
+    // when its codename is opened, so the two never disagree.
+    miles: Math.round(miles * 10) / 10,
     sentAt: Date.now()
   });
 

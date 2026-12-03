@@ -94,6 +94,11 @@ let roomCounts = {};
 let roomMembers = {};
 let roomPresenceSocket = null;
 let roomMatesRenderer = null;
+// The mileage bot has no account and no socket, so the room panel adds it itself.
+// Its mileage comes from the last line the server posted, so the number beside its
+// name matches the number in the chat.
+const mileageBotName = 'Mileage Bot';
+let mileageBotMiles = null;
 let accounts = JSON.parse(localStorage.getItem('the-love-media-accounts') || '[]');
 let privateMail = JSON.parse(localStorage.getItem('the-love-media-private-mail') || '{}');
 const privateMessageLifetime = 30 * 24 * 60 * 60 * 1000;
@@ -206,11 +211,18 @@ function connectRoomPresence(roomName = null) {
   roomPresenceSocket.onopen = () => {
     roomPresenceSocket.send(JSON.stringify({ type: 'auth', sessionToken: currentSessionToken }));
     roomPresenceSocket.send(JSON.stringify({ type: 'presence-subscribe' }));
-    if (roomName) roomPresenceSocket.send(JSON.stringify({ type: 'presence-join', room: roomIdForName(roomName) }));
+    if (roomName) {
+      mileageBotMiles = null;
+      roomPresenceSocket.send(JSON.stringify({ type: 'presence-join', room: roomIdForName(roomName) }));
+    }
   };
   roomPresenceSocket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
     if (message.type === 'room-message') {
+      if (message.sender === mileageBotName && Number.isFinite(message.miles)) {
+        mileageBotMiles = message.miles;
+        roomMatesRenderer?.();
+      }
       appendRoomMessage(message.sender || 'Someone', message.text || '');
       return;
     }
@@ -3515,6 +3527,56 @@ function renderAllAroundMayhemRoom(roomName = 'ALL AROUND MAYHEM') {
     roomMateEntry.append(roomMate, roomMateMenu);
     roomMatesList.appendChild(roomMateEntry);
     });
+
+    // The bot sits in the room without a connection, so it is drawn here rather
+    // than arriving with the presence list.
+    const botEntry = document.createElement('div');
+    botEntry.className = 'room-mate-entry';
+    const botPill = document.createElement('button');
+    botPill.className = 'room-side-pill room-mate-trigger';
+    botPill.type = 'button';
+    const botName = document.createElement('span');
+    botName.className = 'room-mate-name';
+    botName.textContent = mileageBotName;
+    botPill.append(botName);
+
+    const botMenu = document.createElement('div');
+    botMenu.className = 'profile-menu hidden';
+    const botMenuName = document.createElement('p');
+    botMenuName.className = 'profile-menu-name';
+    botMenuName.textContent = mileageBotName;
+    const botMenuDistance = document.createElement('p');
+    botMenuDistance.className = 'profile-menu-distance';
+    const botExit = document.createElement('button');
+    botExit.className = 'profile-menu-item';
+    botExit.type = 'button';
+    botExit.textContent = 'Exit';
+    botExit.addEventListener('click', () => botMenu.classList.add('hidden'));
+    botMenu.append(botMenuName, botMenuDistance, botExit);
+
+    const updateBotMenuDistance = () => {
+      const showMiles = Number.isFinite(mileageBotMiles);
+      botMenuDistance.textContent = showMiles ? `${formatMiles(mileageBotMiles)} away` : '';
+      botMenuDistance.classList.toggle('hidden', !showMiles);
+    };
+    updateBotMenuDistance();
+
+    botPill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isHidden = botMenu.classList.contains('hidden');
+      document.querySelectorAll('#room-mates-list .profile-menu').forEach(m => m.classList.add('hidden'));
+      if (!isHidden) return;
+      updateBotMenuDistance();
+      const rect = botPill.getBoundingClientRect();
+      botMenu.style.position = 'fixed';
+      botMenu.style.top = '50%';
+      botMenu.style.left = `${rect.left + (rect.width / 2)}px`;
+      botMenu.style.transform = 'translate(-50%, -50%)';
+      botMenu.classList.remove('hidden');
+    });
+
+    botEntry.append(botPill, botMenu);
+    roomMatesList.appendChild(botEntry);
   };
 
   roomMatesRenderer = renderRoomMates;
