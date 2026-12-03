@@ -75,6 +75,8 @@ function isOriginAllowed(origin) {
   if (allowedOrigins.has(origin) || allowedOrigins.has('*')) return true;
   try {
     const url = new URL(origin);
+    // Allow all Render deployment URLs (*.onrender.com), where the static site lives
+    if (url.hostname === 'onrender.com' || url.hostname.endsWith('.onrender.com')) return true;
     // Allow all Vercel deployment URLs (*.vercel.app)
     if (url.hostname.endsWith('.vercel.app')) return true;
     // Allow local development URLs

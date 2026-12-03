@@ -50,7 +50,7 @@ icon and get the newest deploy on the next launch.
 ## Privacy policy
 
 `public/privacy.html` is a standalone page served at
-`https://the-love-media.vercel.app/privacy.html`, linked from the login page and the
+`https://the-love-media-6.onrender.com/privacy.html`, linked from the login page and the
 create-account form. Use that URL wherever a privacy policy link is required (for
 example the Microsoft Store listing). If you would rather take questions by email,
 swap the GitHub links near the top and bottom of the page for a `mailto:` address.
