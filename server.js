@@ -223,6 +223,10 @@ const mileageBotLines = [
   (miles) => `${miles} away - that's practically next door.`
 ];
 const mileageBotTimers = new Map();
+// Once a room has heard from the bot it stays quiet: one line per room, not a
+// loop of them. The room's entry is dropped when the room empties, so the next
+// group to gather there gets a single line of its own.
+const mileageBotSpokenRooms = new Set();
 
 function formatBotMiles(miles) {
   return miles < 0.1 ? '< 0.1 mi' : `${miles.toFixed(1)} mi`;
@@ -262,17 +266,12 @@ function postMileageBotLine(roomId) {
     return;
   }
 
-  scheduleMileageBot(roomId);
-}
-
-function scheduleMileageBot(roomId) {
-  const timer = setTimeout(() => postMileageBotLine(roomId), 20000 + Math.random() * 25000);
-  timer.unref?.();
-  mileageBotTimers.set(roomId, timer);
+  // That was the bot's one line here. No follow-up timer, so it cannot repeat.
+  mileageBotSpokenRooms.add(roomId);
 }
 
 function startMileageBot(roomId) {
-  if (mileageBotTimers.has(roomId)) return;
+  if (mileageBotTimers.has(roomId) || mileageBotSpokenRooms.has(roomId)) return;
   const timer = setTimeout(() => postMileageBotLine(roomId), 6000 + Math.random() * 6000);
   timer.unref?.();
   mileageBotTimers.set(roomId, timer);
@@ -282,6 +281,7 @@ function stopMileageBot(roomId) {
   const timer = mileageBotTimers.get(roomId);
   if (timer) clearTimeout(timer);
   mileageBotTimers.delete(roomId);
+  mileageBotSpokenRooms.delete(roomId);
 }
 
 function pruneSharedLocations() {
