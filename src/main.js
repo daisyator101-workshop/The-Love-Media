@@ -2973,7 +2973,7 @@ function renderAllAroundMayhemRoom(roomName = 'ALL AROUND MAYHEM') {
             <button class="small-btn" id="room-gayjesus-blog-btn" data-video-button="blog" type="button">Gayjesus Blog<span class="inbox-badge hidden" data-video-badge="blog"></span></button>
             <button class="small-btn room-location-btn" id="room-location-btn" type="button">Share my location</button>
             <button class="small-btn" id="room-inbox-btn" data-inbox-button type="button">Inbox<span class="inbox-badge hidden" data-inbox-badge></span></button>
-            <button class="small-btn" id="room-friends-connect-btn">Friends Connect</button>
+            <button class="small-btn" id="room-friends-connect-btn" data-inbox-button>Friends Connect<span class="inbox-badge hidden" data-inbox-badge></span></button>
             <button class="small-btn donate-btn" id="room-donate-btn">Donate a $1</button>
             <button class="small-btn" id="room-background-btn" type="button">Change picture</button>
             ${customBackground ? '<button class="small-btn" id="reset-room-background-btn" type="button">Use default</button>' : ''}
@@ -3653,7 +3653,7 @@ function renderChatroomWorkspace(profileToView = null) {
           <div class="header-actions">
             <button class="secondary-btn header-pill-btn" id="sign-out-btn">Sign out</button>
             <button class="secondary-btn header-pill-btn" id="workspace-gayjesus-blog-btn">Gayjesus Blog</button>
-            <button class="secondary-btn header-pill-btn" id="workspace-friends-connect-btn">Friends Connect</button>
+            <button class="secondary-btn header-pill-btn" id="workspace-friends-connect-btn" data-inbox-button>Friends Connect<span class="inbox-badge hidden" data-inbox-badge></span></button>
             <button class="secondary-btn header-pill-btn donate-btn" id="workspace-donate-btn">Donate a $1</button>
             <span class="account-count">${accountCountLabel()}</span>
           </div>
@@ -3822,6 +3822,9 @@ function renderChatroomWorkspace(profileToView = null) {
   });
   document.getElementById('workspace-gayjesus-blog-btn').addEventListener('click', openGayjesusBlogPage);
   document.getElementById('workspace-friends-connect-btn').addEventListener('click', openFriendsConnectPage);
+  // A suggestion arrives as an unread inbox message, so this header lights up
+  // with the same badge as the Inbox it is read in.
+  updateInboxBadges();
   document.getElementById('workspace-donate-btn').addEventListener('click', openDonationPopup);
   const profileMenu = document.getElementById('profile-menu');
   const editProfileItem = document.getElementById('edit-profile-item');
@@ -3897,7 +3900,13 @@ function renderChatroomWorkspace(profileToView = null) {
   sendSuggestionBtn.addEventListener('click', () => {
     const suggestion = suggestionsInput.value.trim();
     if (!suggestion) return;
-    addPrivateMailMessage('Gayjesus', currentProfileName, `Suggestion (${communityVibeScore}% vibe): ${suggestion}`, { permanent: true });
+    const suggestionText = `Suggestion (${communityVibeScore}% vibe): ${suggestion}`;
+    addPrivateMailMessage('Gayjesus', currentProfileName, suggestionText, { permanent: true });
+    // Sent to the Gayjesus account too, so it waits in their inbox and lights up
+    // their Inbox and Friends Connect buttons even with the app closed.
+    if (currentProfileName.toLowerCase() !== 'gayjesus') {
+      accountApi('/api/messages', { to: 'Gayjesus', text: suggestionText }).catch(() => {});
+    }
     suggestionsInput.value = '';
     suggestionsModal.classList.add('hidden');
   });
