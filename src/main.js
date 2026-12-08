@@ -33,7 +33,7 @@ function getWebSocketBaseUrl() {
 // login page always offers a real download; VITE_APP_DOWNLOAD_URL overrides it
 // (for example with a Microsoft Store or Google Play listing) without a code change.
 const defaultAppDownloadUrl =
-  'https://github.com/daisyator101-workshop/The-Love-Media/releases/download/v0.1.1/The.Love.Media_0.1.0_x64_en-US.msi';
+  'https://github.com/daisyator101-workshop/The-Love-Media/releases/download/v0.2.0/The.Love.Media_0.2.0_x64_en-US.msi';
 
 function getAppDownloadUrl() {
   return (import.meta.env.VITE_APP_DOWNLOAD_URL || defaultAppDownloadUrl).trim();

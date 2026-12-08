@@ -59,6 +59,10 @@ const defaultAllowedOrigins = [
   // Vercel deployment URLs
   process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
   'https://onrender.com',
+  // The Tauri desktop app serves its bundled page from tauri.localhost, so its
+  // account requests arrive with that origin instead of the website's.
+  'https://tauri.localhost',
+  'http://tauri.localhost',
   'http://localhost:3000',
   'http://localhost:5173',
   'http://127.0.0.1:5173'
