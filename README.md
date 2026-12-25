@@ -41,7 +41,7 @@ it empty only if you want the "App download coming soon" placeholder.
 ## Phone app (install from the browser)
 
 The site is installable, so there is no Android or iPhone file to download. It
-ships `public/manifest.webmanifest`, the app icons, and a pass-through
+ships `public/manifest.json`, the app icons, and a pass-through
 `public/sw.js` that caches nothing. On Android, Chrome offers **Install app**
 (the "Install the app" button under the Windows download); on iPhone, use
 Share > Add to Home Screen. Installed copies open full screen with the heart

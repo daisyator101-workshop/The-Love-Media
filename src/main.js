@@ -39,10 +39,29 @@ function getAppDownloadUrl() {
   return (import.meta.env.VITE_APP_DOWNLOAD_URL || defaultAppDownloadUrl).trim();
 }
 
-// Phones install the site itself rather than downloading a file: Android fires
+// Phones install the site itself rather than downloading a file. Android fires
 // beforeinstallprompt once the manifest and service worker check out, and the
-// event has to be kept until the visitor presses the install button.
+// event has to be kept until the visitor presses the install button. The button
+// still shows on phones that never fire that event (iPhone), and tapping it then
+// explains the browser's own Add to Home screen steps.
 let installPromptEvent = null;
+
+function isHandheldDevice() {
+  return /android|iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
+}
+
+function isIosDevice() {
+  return (
+    /iphone|ipad|ipod/i.test(window.navigator.userAgent || '') ||
+    (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1)
+  );
+}
+
+function installHintText() {
+  return isIosDevice()
+    ? 'Tap Share, then "Add to Home Screen".'
+    : 'Open the browser menu, then tap "Install app" or "Add to Home screen".';
+}
 
 function isRunningInstalled() {
   return (
@@ -54,7 +73,7 @@ function isRunningInstalled() {
 function refreshInstallButton() {
   const installButton = document.getElementById('app-install-btn');
   if (!installButton) return;
-  installButton.hidden = !installPromptEvent || isRunningInstalled();
+  installButton.hidden = isRunningInstalled() || (!installPromptEvent && !isHandheldDevice());
 }
 
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -941,6 +960,7 @@ function renderLoginPage() {
               ? `<a class="app-download-btn" id="app-download-btn" href="${appDownloadUrl}" rel="noopener">Download the Windows app</a>`
               : `<span class="app-download-btn is-unavailable" id="app-download-btn">App download coming soon</span>`}
             <button class="app-download-btn app-install-btn" id="app-install-btn" type="button" hidden>Install mobile app</button>
+            <p class="app-download-note" id="app-install-hint" hidden></p>
             <p class="app-download-note">Windows 10 or 11 installer (.msi). On a phone, use your browser's Add to Home screen.</p>
           </div>
           <p class="secondary-text" style="margin-top: 10px; font-size: 0.75rem; opacity: 0.6;">
@@ -1044,7 +1064,14 @@ function renderLoginPage() {
     }
   });
   document.getElementById('app-install-btn')?.addEventListener('click', async () => {
-    if (!installPromptEvent) return;
+    const hint = document.getElementById('app-install-hint');
+    if (!installPromptEvent) {
+      if (hint) {
+        hint.textContent = installHintText();
+        hint.hidden = false;
+      }
+      return;
+    }
     const promptEvent = installPromptEvent;
     promptEvent.prompt();
     try {
@@ -1053,6 +1080,7 @@ function renderLoginPage() {
       // The install sheet was dismissed; the button simply hides.
     }
     installPromptEvent = null;
+    if (hint) hint.hidden = true;
     refreshInstallButton();
   });
   refreshInstallButton();
