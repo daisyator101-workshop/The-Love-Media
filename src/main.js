@@ -39,6 +39,15 @@ function getAppDownloadUrl() {
   return (import.meta.env.VITE_APP_DOWNLOAD_URL || defaultAppDownloadUrl).trim();
 }
 
+// Android phones that do not get Chrome's install prompt download the signed
+// .apk from the same GitHub release instead. VITE_ANDROID_DOWNLOAD_URL overrides it.
+const defaultAndroidDownloadUrl =
+  'https://github.com/daisyator101-workshop/The-Love-Media/releases/download/v0.2.0/The.Love.Media_0.2.0_android.apk';
+
+function getAndroidDownloadUrl() {
+  return (import.meta.env.VITE_ANDROID_DOWNLOAD_URL || defaultAndroidDownloadUrl).trim();
+}
+
 // Phones install the site itself rather than downloading a file. Android fires
 // beforeinstallprompt once the manifest and service worker check out, and the
 // event has to be kept until the visitor presses the install button. The button
@@ -48,6 +57,10 @@ let installPromptEvent = null;
 
 function isHandheldDevice() {
   return /android|iphone|ipad|ipod/i.test(window.navigator.userAgent || '');
+}
+
+function isAndroidDevice() {
+  return /android/i.test(window.navigator.userAgent || '');
 }
 
 function isIosDevice() {
@@ -72,8 +85,18 @@ function isRunningInstalled() {
 
 function refreshInstallButton() {
   const installButton = document.getElementById('app-install-btn');
-  if (!installButton) return;
-  installButton.hidden = isRunningInstalled() || (!installPromptEvent && !isHandheldDevice());
+  const androidButton = document.getElementById('app-android-btn');
+  const installed = isRunningInstalled();
+  const android = isAndroidDevice();
+  // Android uses the in-browser install prompt when the browser offers it, and
+  // the .apk download when it does not. iPhone has no prompt at all, so its
+  // button stays as the tap-for-instructions button.
+  if (installButton) {
+    installButton.hidden = installed || (!installPromptEvent && !(isHandheldDevice() && !android));
+  }
+  if (androidButton) {
+    androidButton.hidden = installed || !android || Boolean(installPromptEvent);
+  }
 }
 
 window.addEventListener('beforeinstallprompt', (event) => {
@@ -881,6 +904,7 @@ function renderLoginPage() {
     renderForgotPasswordPage();
   const rememberedCredentials = getRememberedCredentials();
   const appDownloadUrl = getAppDownloadUrl();
+  const androidDownloadUrl = getAndroidDownloadUrl();
   app.innerHTML = `
     <div class="app-shell auth-shell">
       <div class="floating-hearts" aria-hidden="true">
@@ -960,8 +984,11 @@ function renderLoginPage() {
               ? `<a class="app-download-btn" id="app-download-btn" href="${appDownloadUrl}" rel="noopener">Download the Windows app</a>`
               : `<span class="app-download-btn is-unavailable" id="app-download-btn">App download coming soon</span>`}
             <button class="app-download-btn app-install-btn" id="app-install-btn" type="button" hidden>Install mobile app</button>
+            ${androidDownloadUrl
+              ? `<a class="app-download-btn" id="app-android-btn" href="${androidDownloadUrl}" rel="noopener" hidden>Download the Android app</a>`
+              : ''}
             <p class="app-download-note" id="app-install-hint" hidden></p>
-            <p class="app-download-note">Windows 10 or 11 installer (.msi). On a phone, use your browser's Add to Home screen.</p>
+            <p class="app-download-note">Windows 10 or 11 installer (.msi). On Android, download the app; on iPhone, use Share → Add to Home Screen.</p>
           </div>
           <p class="secondary-text" style="margin-top: 10px; font-size: 0.75rem; opacity: 0.6;">
             Server: <span id="server-status-label">${getApiBaseUrl() || 'Not configured'}</span>
@@ -1065,19 +1092,25 @@ function renderLoginPage() {
   });
   document.getElementById('app-install-btn')?.addEventListener('click', async () => {
     const hint = document.getElementById('app-install-hint');
+    const showHint = () => {
+      if (!hint) return;
+      hint.textContent = installHintText();
+      hint.hidden = false;
+    };
     if (!installPromptEvent) {
-      if (hint) {
-        hint.textContent = installHintText();
-        hint.hidden = false;
-      }
+      showHint();
       return;
     }
     const promptEvent = installPromptEvent;
-    promptEvent.prompt();
     try {
+      promptEvent.prompt();
       await promptEvent.userChoice;
     } catch {
-      // The install sheet was dismissed; the button simply hides.
+      // The browser refused the install sheet: fall back to the manual steps.
+      installPromptEvent = null;
+      refreshInstallButton();
+      showHint();
+      return;
     }
     installPromptEvent = null;
     if (hint) hint.hidden = true;

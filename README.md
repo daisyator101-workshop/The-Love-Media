@@ -38,6 +38,12 @@ the Windows `.msi` published on this repository's GitHub releases; set
 Play listing, or your own hosted `.msi`/`.exe`) and rebuild to override it. Leave
 it empty only if you want the "App download coming soon" placeholder.
 
+On Android phones the page offers Chrome's in-browser install when the browser
+supports it, and otherwise downloads the signed Android `.apk` from the same
+GitHub release (`The.Love.Media_0.2.0_android.apk` by default; set
+`VITE_ANDROID_DOWNLOAD_URL` to override). The `.apk` is built with
+`npx tauri android build --apk --target aarch64`.
+
 ## Phone app (install from the browser)
 
 The site is installable, so there is no Android or iPhone file to download. It

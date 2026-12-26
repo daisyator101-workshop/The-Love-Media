@@ -586,9 +586,9 @@ button, input {
   box-shadow: none;
 }
 
-/* The button starts hidden until Android offers an install prompt, and the
-   display rule above would otherwise override the hidden attribute. */
-.app-install-btn[hidden] {
+/* Some app buttons start hidden and show only on the right device; the display
+   rule above would otherwise override the hidden attribute. */
+.app-download-btn[hidden] {
   display: none;
 }
 

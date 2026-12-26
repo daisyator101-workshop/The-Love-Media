@@ -9,6 +9,7 @@
     "signaling": "node server.js",
     "build": "vite build",
     "preview": "vite preview",
+    "tauri": "tauri",
     "tauri:build": "tauri build",
     "tauri:dev": "tauri dev"
   },
